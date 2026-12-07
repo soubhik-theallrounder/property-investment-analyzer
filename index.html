@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Property Investment Analyzer</title><style>:root{--bg:#f6f7f9;--fg:#171a21;--mut:#5b6270;--acc:#1d5fd1;--card:#fff;--line:#e2e5ea;--good:#13795b;--bad:#b4322f}
+@media(prefers-color-scheme:dark){:root{--bg:#12141a;--fg:#e8eaf0;--mut:#9aa1b0;--acc:#7aa7ff;--card:#1b1e26;--line:#2d313c;--good:#4cc79d;--bad:#ff8782}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:28px 22px 10px;max-width:1040px;margin:0 auto}h1{margin:0 0 4px;font-size:1.6rem}header p{margin:0;color:var(--mut)}
+main{max-width:1040px;margin:0 auto;padding:10px 22px 60px;display:grid;grid-template-columns:320px 1fr;gap:20px}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.panel h2{margin:0 0 10px;font-size:.8rem;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
+label{display:block;font-size:.85rem;color:var(--mut);margin:10px 0 3px}
+input,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.kpi b{display:block;font-size:1.25rem}.kpi span{font-size:.8rem;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:600}
+.bar{position:relative;height:16px;background:var(--line);border-radius:8px;min-width:140px}.bar i{position:absolute;top:0;height:16px;background:var(--acc);border-radius:8px;opacity:.85}.bar u{position:absolute;top:-3px;width:2px;height:22px;background:var(--fg)}
+.note{color:var(--mut);font-size:.8rem;margin-top:8px}.good{color:var(--good)}.bad{color:var(--bad)}
+footer{max-width:1040px;margin:0 auto;padding:0 22px 40px;color:var(--mut);font-size:.8rem}
+svg text{fill:var(--mut);font-size:11px}
+</style></head><body>
+<header><h1>Property Investment Analyzer</h1><p>Test a rental property before you buy: EMI, yields, cash flow, IRR and how sensitive the return is to your assumptions.</p></header>
+<main><div><div class="panel"><h2>Purchase</h2>
+<label>Property price (₹)</label><input id="price" type="number" value="8000000">
+<label>Down payment, %</label><input id="downPct" type="number" value="25">
+<label>Closing costs (stamp duty, registration), %</label><input id="closingPct" type="number" value="7">
+<label>Loan interest rate, %</label><input id="rate" type="number" step="0.05" value="8.75">
+<label>Loan tenure, years</label><input id="tenure" type="number" value="20"></div>
+<div class="panel"><h2>Income and costs</h2>
+<label>Monthly rent (₹)</label><input id="rent" type="number" value="25000">
+<label>Vacancy, % of the year</label><input id="vacancyPct" type="number" value="5">
+<label>Maintenance and management, % of rent</label><input id="maintPct" type="number" value="10">
+<label>Property tax a year (₹)</label><input id="propTax" type="number" value="12000"></div>
+<div class="panel"><h2>Growth and exit</h2>
+<label>Price appreciation, % a year</label><input id="appreciation" type="number" step="0.5" value="5">
+<label>Rent growth, % a year</label><input id="rentGrowth" type="number" step="0.5" value="5">
+<label>Holding period, years</label><input id="years" type="number" value="10">
+<label>Selling costs, %</label><input id="sellPct" type="number" value="2"></div></div><div><div class="panel"><h2>Headline numbers</h2><div class="kpis" id="kpis"></div></div>
+<div class="panel"><h2>Year by year</h2><table id="tbl"></table></div>
+<div class="panel"><h2>IRR sensitivity: price growth against rent growth</h2><table id="grid"></table><p class="note">Each cell re-runs the whole model with those two assumptions changed.</p></div></div></main>
+<footer>Illustrative model with simple assumptions (no income tax, no loan prepayment, flat vacancy). Not financial advice.</footer>
+<script src="logic.js"></script>
+<script>
+const $=id=>document.getElementById(id), n=id=>parseFloat($(id).value);
+const inr=x=>"₹"+Math.round(x).toLocaleString("en-IN"), pct=x=>Number.isFinite(x)?x.toFixed(1)+"%":"n/a";
+const ids=["price","downPct","closingPct","rate","tenure","rent","vacancyPct","maintPct","propTax","appreciation","rentGrowth","years","sellPct"];
+function read(){const p={};ids.forEach(i=>p[i]=n(i));p.years=Math.max(1,Math.round(p.years));return p;}
+function run(){
+  const p=read(),a=analyze(p);
+  $("kpis").innerHTML=[["Monthly EMI",inr(a.emi)],["Cash invested",inr(a.invested)],["Gross rental yield",pct(a.grossYield)],["Cap rate (NOI / price)",pct(a.capRate)],["Year 1 cash on cash",pct(a.cashOnCash)],["IRR over "+p.years+" years",pct(a.irr)],["Total profit",inr(a.profit)],["Equity multiple",a.equityMultiple.toFixed(2)+"x"]].map(([l,v])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("");
+  $("tbl").innerHTML="<tr><th>Year</th><th>Rent</th><th>NOI</th><th>Loan payments</th><th>Cash flow</th><th>Value</th><th>Loan left</th></tr>"+a.rows.map(r=>`<tr><td>${r.year}</td><td>${inr(r.rent)}</td><td>${inr(r.noi)}</td><td>${inr(r.debt)}</td><td class="${r.cashflow>=0?"good":"bad"}">${inr(r.cashflow)}</td><td>${inr(r.value)}</td><td>${inr(r.balance)}</td></tr>`).join("");
+  const ap=[p.appreciation-3,p.appreciation-1.5,p.appreciation,p.appreciation+1.5,p.appreciation+3],rg=[p.rentGrowth-3,p.rentGrowth,p.rentGrowth+3];
+  $("grid").innerHTML="<tr><th>Rent growth \\ Price growth</th>"+ap.map(x=>`<th>${x.toFixed(1)}%</th>`).join("")+"</tr>"+rg.map(r=>`<tr><td>${r.toFixed(1)}%</td>`+ap.map(x=>`<td>${pct(analyze({...p,appreciation:x,rentGrowth:r}).irr)}</td>`).join("")+"</tr>").join("");
+}
+document.querySelectorAll("input").forEach(i=>i.oninput=run);run();
+</script></body></html>
